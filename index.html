@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linux Terminal Challenge</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&display=swap');
+
+        body {
+            font-family: 'Fira Code', monospace;
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+
+        .terminal-container {
+            max-width: 900px;
+            margin: 1rem auto;
+            background: #1e293b;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            border: 1px solid #334155;
+        }
+
+        .terminal-header {
+            background: #334155;
+            padding: 0.75rem 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dot { width: 12px; height: 12px; border-radius: 50%; }
+        .red { background: #ef4444; cursor: pointer; }
+        .yellow { background: #f59e0b; }
+        .green { background: #10b981; }
+
+        input:focus {
+            outline: none;
+            border-bottom: 2px solid #38bdf8;
+        }
+
+        .correct { color: #4ade80; }
+        .incorrect { color: #f87171; }
+        .revealed { color: #facc15; }
+
+        .progress-bar {
+            height: 4px;
+            background: #334155;
+            width: 100%;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #38bdf8;
+            transition: width 0.3s ease;
+        }
+
+        .score-badge {
+            background: #0f172a;
+            padding: 2px 10px;
+            border-radius: 4px;
+            border: 1px solid #475569;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .hint-btn {
+            font-size: 0.7rem;
+            text-decoration: underline;
+            cursor: pointer;
+            margin-left: 10px;
+            color: #94a3b8;
+        }
+
+        .hint-btn:hover {
+            color: #e2e8f0;
+        }
+
+        .restart-text-btn {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            cursor: pointer;
+            transition: color 0.2s;
+            text-transform: uppercase;
+            font-weight: bold;
+            border-left: 1px solid #475569;
+            padding-left: 12px;
+        }
+
+        .restart-text-btn:hover {
+            color: #ef4444;
+        }
+
+        .question-block {
+            border-left: 2px solid transparent;
+            padding-left: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        .question-block:hover {
+            border-left-color: #334155;
+        }
+
+        .tab-btn {
+            padding: 10px 14px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            color: #94a3b8;
+            border-bottom: 2px solid transparent;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+            flex: 1;
+            text-align: center;
+        }
+
+        .tab-btn.active {
+            color: #38bdf8;
+            border-bottom-color: #38bdf8;
+            background: rgba(56, 189, 248, 0.05);
+        }
+
+        #quiz-content::-webkit-scrollbar {
+            width: 8px;
+        }
+        #quiz-content::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        #quiz-content::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-6">
+
+    <div class="max-w-2xl mx-auto text-center mb-6">
+        <h1 class="text-3xl font-bold text-sky-400 mb-1">Linux Mastery Quiz</h1>
+        <p class="text-slate-400 text-sm">CentOS Practice: Files, Directories, & Wildcards</p>
+    </div>
+
+    <div class="terminal-container">
+        <!-- Module Switcher -->
+        <div class="flex bg-slate-800/50 border-b border-slate-700 overflow-x-auto">
+            <div id="tab-0" class="tab-btn active" onclick="switchModule(0)">File System</div>
+            <div id="tab-1" class="tab-btn" onclick="switchModule(1)">Hotkeys</div>
+            <div id="tab-2" class="tab-btn" onclick="switchModule(2)">CentOS Basics</div>
+            <div id="tab-3" class="tab-btn" onclick="switchModule(3)">File Ops (New)</div>
+        </div>
+
+        <div class="terminal-header">
+            <div class="header-controls">
+                <div class="dot red" title="Reset Current Module" onclick="resetQuiz()"></div>
+                <div class="dot yellow"></div>
+                <div class="dot green"></div>
+                <span class="ml-2 text-xs text-slate-400">bash — root@centos</span>
+            </div>
+            <div class="score-badge">
+                <span>SCORE: <span id="current-score" class="text-sky-400">0</span> / <span id="total-questions">20</span></span>
+                <span class="restart-text-btn" onclick="resetQuiz()">Restart</span>
+            </div>
+        </div>
+
+        <div class="progress-bar">
+            <div id="progress" class="progress-fill" style="width: 0%"></div>
+        </div>
+
+        <div id="quiz-content" class="p-6 space-y-8 max-h-[60vh] overflow-y-auto">
+            <!-- Questions injected via JS -->
+        </div>
+
+        <div id="results" class="hidden p-8 text-center bg-slate-800 border-t border-slate-700">
+            <h2 class="text-2xl font-bold mb-2 text-emerald-400">Module Complete!</h2>
+            <p id="score-text" class="text-lg text-slate-300 mb-6"></p>
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                <button onclick="resetQuiz()" class="bg-sky-500 hover:bg-sky-600 text-white px-8 py-3 rounded-md transition-all font-bold flex items-center gap-2 transform hover:scale-105 active:scale-95 mx-auto">
+                    RESTART SECTION
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const modules = [
+            {
+                name: "Linux Pipelines and File System",
+                data: [
+                    { q: "What is a pipeline in Linux?", a: ["A method to pass output of one command as input to another"] },
+                    { q: "Which symbol is used for pipelines?", a: ["|"] },
+                    { q: "What does ls | wc -l do?", a: ["Counts the number of files in the directory"] },
+                    { q: "What is the purpose of grep in a pipeline?", a: ["Filters text based on patterns"] },
+                    { q: "What directory is the root of the Linux file system?", a: ["/"] },
+                    { q: "What is stored in /home?", a: ["User files"] },
+                    { q: "What is the function of /etc?", a: ["System configuration files"] },
+                    { q: "Which directory is used for temporary files?", a: ["/tmp"] },
+                    { q: "What does pwd display?", a: ["Current working directory"] },
+                    { q: "What does CWD stand for?", a: ["Current Working Directory"] },
+                    { q: "Which command changes the working directory?", a: ["cd"] },
+                    { q: "What does cd .. do?", a: ["Changes to the parent directory"] },
+                    { q: "What is an absolute path?", a: ["A path that starts from the root directory"] },
+                    { q: "Give an example of a relative path.", a: ["../docs (example)", "../docs"] },
+                    { q: "Which command copies files?", a: ["cp"] },
+                    { q: "Which command moves or renames files?", a: ["mv"] },
+                    { q: "Which command removes files?", a: ["rm"] },
+                    { q: "Which command creates a directory?", a: ["mkdir"] },
+                    { q: "How can pipelines improve command efficiency?", a: ["By combining multiple commands efficiently"] },
+                    { q: "What command counts the number of lines in a file?", a: ["wc -l"] }
+                ]
+            },
+            {
+                name: "CentOS Hotkeys and Commands",
+                data: [
+                    { q: "What does Ctrl + C do?", a: ["Terminates the current process"] },
+                    { q: "What is the function of Ctrl + Z?", a: ["Suspends the current process"] },
+                    { q: "What happens when you press Ctrl + D?", a: ["Logs out or ends input"] },
+                    { q: "Which hotkey clears the screen?", a: ["Ctrl + L"] },
+                    { q: "How do you switch virtual terminals?", a: ["Ctrl + Alt + F2~F6"] },
+                    { q: "What is the purpose of the --help option?", a: ["Displays command usage information"] },
+                    { q: "How do you open the manual page of a command?", a: ["Use man <command>", "man"] },
+                    { q: "Which key exits the man page?", a: ["Press q", "q"] },
+                    { q: "What does the date command display?", a: ["Current system date and time"] },
+                    { q: "How do you display only the year-month-day using date?", a: ["date +%Y-%m-%d"] },
+                    { q: "What does the cal command do?", a: ["Displays a calendar"] },
+                    { q: "How do you display the calendar for a specific year?", a: ["cal <year>", "cal"] },
+                    { q: "What is the purpose of su -?", a: ["Switch user with login shell"] },
+                    { q: "What does the dash (-) mean in su -?", a: ["Loads the target user's environment"] },
+                    { q: "What does LANG control?", a: ["System language environment"] },
+                    { q: "How do you check the current LANG value?", a: ["echo $LANG"] },
+                    { q: "What does the locale command display?", a: ["Locale configuration settings"] },
+                    { q: "What is the function of locale -a?", a: ["Lists available locales"] },
+                    { q: "What is bc used for?", a: ["Command-line calculator"] },
+                    { q: "How do you set decimal precision in bc?", a: ["Use scale=<number>", "scale"] }
+                ]
+            },
+            {
+                name: "CentOS Basics",
+                data: [
+                    { q: "What does GUI stand for?", a: ["Graphical User Interface"] },
+                    { q: "What does CLI stand for?", a: ["Command Line Interface"] },
+                    { q: "Which command displays currently logged-in users?", a: ["w"] },
+                    { q: "Which command exits the current shell?", a: ["exit"] },
+                    { q: "What is the main function of the ls command?", a: ["Lists directory contents"] },
+                    { q: "The ll command is equivalent to which command?", a: ["ls -l"] },
+                    { q: "What does the history command do?", a: ["Displays command history"] },
+                    { q: "What is the purpose of the clear command?", a: ["Clears the terminal screen"] },
+                    { q: "What does the poweroff command do?", a: ["Immediately shuts down the system"] },
+                    { q: "What does shutdown now mean?", a: ["Immediate system shutdown"] },
+                    { q: "What does shutdown -r now mean?", a: ["Immediate system reboot"] },
+                    { q: "How do you switch to CLI mode permanently?", a: ["systemctl set-default multi-user.target"] },
+                    { q: "How do you switch to GUI mode permanently?", a: ["systemctl set-default graphical.target"] },
+                    { q: "What does ls -a display?", a: ["Displays all files including hidden files"] },
+                    { q: "What does ls -l display?", a: ["Displays detailed file information"] },
+                    { q: "Which interface consumes fewer system resources?", a: ["CLI", "Command Line Interface"] },
+                    { q: "Which interface is commonly used on servers?", a: ["CLI", "Command Line Interface"] },
+                    { q: "What is the function of Ctrl+Alt+F2?", a: ["Switches to a virtual terminal"] },
+                    { q: "How can you re-execute a command from history?", a: ["Use !number", "!number"] },
+                    { q: "Besides logging out, what else does the exit command do?", a: ["Closes the current shell session"] }
+                ]
+            },
+            {
+                name: "CentOS File Practice (VIM UPDATE)",
+                data: [
+                    { q: "What command is used to create a directory in Linux?", a: ["mkdir"] },
+                    { q: "Write the command to create a directory named test.", a: ["mkdir test"] },
+                    { q: "What command removes an empty directory?", a: ["rmdir"] },
+                    { q: "Which command removes a directory that contains files?", a: ["rm -r"] },
+                    { q: "What does the wildcard * represent?", a: ["Zero or more characters", "Matches any characters"] },
+                    { q: "What does the wildcard ? represent?", a: ["Exactly one character", "Matches one character"] },
+                    { q: "Write a command to list all .txt files.", a: ["ls *.txt"] },
+                    { q: "What command copies files in Linux?", a: ["cp"] },
+                    { q: "Write the command to copy file1.txt to file2.txt.", a: ["cp file1.txt file2.txt"] },
+                    { q: "What option is used with cp to copy directories?", a: ["-r", "cp -r"] },
+                    { q: "What command deletes a file?", a: ["rm"] },
+                    { q: "Write a command to delete all .log files.", a: ["rm *.log"] },
+                    { q: "Why do some file names require quotation marks?", a: ["To handle spaces or special characters", "spaces"] },
+                    { q: "Give one method to handle filenames with spaces.", a: ["Use quotes", "backslash", "\"file name\""] },
+                    { q: "What symbol indicates hidden files?", a: [".", "leading dot", "dot"] },
+                    { q: "Write the command to display hidden files.", a: ["ls -a"] },
+                    { q: "What command shows detailed file information?", a: ["ls -l"] },
+                    { q: "In ls -l what does d represent?", a: ["Directory"] },
+                    { q: "In ls -l what does - represent?", a: ["Regular file"] },
+                    { q: "What command force deletes a directory?", a: ["rm -rf"] }
+                ]
+            }
+        ];
+
+        let currentModuleIndex = 0;
+        const quizContainer = document.getElementById('quiz-content');
+        const scoreDisplay = document.getElementById('current-score');
+        const totalDisplay = document.getElementById('total-questions');
+        const resultsArea = document.getElementById('results');
+
+        function switchModule(index) {
+            currentModuleIndex = index;
+            document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+                btn.classList.toggle('active', i === index);
+            });
+            initQuiz();
+        }
+
+        function initQuiz() {
+            const currentData = modules[currentModuleIndex].data;
+            quizContainer.innerHTML = '';
+            totalDisplay.innerText = currentData.length;
+            scoreDisplay.innerText = '0';
+            document.getElementById('progress').style.width = '0%';
+            resultsArea.classList.add('hidden');
+
+            currentData.forEach((item, index) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = "flex flex-col gap-2 question-block";
+                qDiv.innerHTML = `
+                    <div class="flex items-start gap-2">
+                        <span class="text-emerald-400 font-bold shrink-0">${index + 1}.</span>
+                        <span class="text-slate-300 font-semibold">${item.q}</span>
+                    </div>
+                    <div class="flex items-center gap-2 pl-8">
+                        <span class="text-sky-400 font-bold">></span>
+                        <input type="text" 
+                               data-index="${index}" 
+                               placeholder="Type answer..." 
+                               class="bg-transparent border-b border-slate-600 w-full py-1 text-slate-100 placeholder-slate-600 transition-all"
+                               onkeydown="handleKey(event, ${index})"
+                               autocomplete="off">
+                    </div>
+                    <div class="flex items-center gap-2 pl-12">
+                        <div id="feedback-${index}" class="text-xs font-bold uppercase hidden"></div>
+                        <span id="hint-btn-${index}" class="hint-btn hidden" onclick="revealAnswer(${index})">Reveal Answer</span>
+                    </div>
+                `;
+                quizContainer.appendChild(qDiv);
+            });
+
+            setTimeout(() => {
+                const firstInput = document.querySelector('input[data-index="0"]');
+                if (firstInput) firstInput.focus();
+            }, 100);
+        }
+
+        function resetQuiz() {
+            initQuiz();
+            quizContainer.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function handleKey(e, index) {
+            if (e.key === 'Enter') {
+                checkAnswer(index);
+                const nextInput = document.querySelector(`input[data-index="${index + 1}"]`);
+                if (nextInput) {
+                    nextInput.focus();
+                    nextInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }
+        }
+
+        function revealAnswer(index) {
+            const currentData = modules[currentModuleIndex].data;
+            const input = document.querySelector(`input[data-index="${index}"]`);
+            const feedback = document.getElementById(`feedback-${index}`);
+            const hintBtn = document.getElementById(`hint-btn-${index}`);
+
+            input.value = currentData[index].a[0];
+            input.disabled = true;
+            input.classList.add('text-yellow-400');
+            input.dataset.correct = "true";
+            input.dataset.revealed = "true";
+
+            feedback.innerText = "◈ Revealed";
+            feedback.className = "text-xs font-bold uppercase revealed";
+            feedback.classList.remove('hidden');
+            hintBtn.classList.add('hidden');
+
+            updateProgress();
+        }
+
+        function checkAnswer(index) {
+            const currentData = modules[currentModuleIndex].data;
+            const input = document.querySelector(`input[data-index="${index}"]`);
+            const feedback = document.getElementById(`feedback-${index}`);
+            const hintBtn = document.getElementById(`hint-btn-${index}`);
+
+            if (input.dataset.correct === "true") return;
+
+            const userAnswer = input.value.trim().toLowerCase();
+            const possibleAnswers = currentData[index].a.map(a => a.toLowerCase());
+
+            feedback.classList.remove('hidden');
+
+            const isCorrect = possibleAnswers.some(ans => {
+                // Command/Code check (short strings or paths)
+                if (ans.length <= 8 || ans.includes('*') || ans.includes('-') || ans.includes('.')) {
+                    return userAnswer === ans || userAnswer === ans.replace(/\s+/g, '');
+                }
+                // Description semantic check
+                return userAnswer === ans || 
+                       (userAnswer.length > 3 && (userAnswer.includes(ans) || ans.includes(userAnswer)));
+            });
+
+            if (isCorrect) {
+                feedback.innerText = "✓ Correct";
+                feedback.className = "text-xs font-bold uppercase correct";
+                input.disabled = true;
+                input.classList.add('text-emerald-400');
+                input.dataset.correct = "true";
+                hintBtn.classList.add('hidden');
+            } else {
+                feedback.innerText = "✗ Incorrect";
+                feedback.className = "text-xs font-bold uppercase incorrect";
+                hintBtn.classList.remove('hidden');
+
+                input.parentElement.classList.add('animate-pulse');
+                setTimeout(() => input.parentElement.classList.remove('animate-pulse'), 500);
+            }
+
+            updateProgress();
+        }
+
+        function updateProgress() {
+            const currentData = modules[currentModuleIndex].data;
+            const correctCount = document.querySelectorAll('input[data-correct="true"]').length;
+            scoreDisplay.innerText = correctCount;
+
+            const percentage = (correctCount / currentData.length) * 100;
+            document.getElementById('progress').style.width = percentage + "%";
+
+            if (correctCount === currentData.length) {
+                showResults();
+            }
+        }
+
+        function showResults() {
+            const currentData = modules[currentModuleIndex].data;
+            const revealedCount = document.querySelectorAll('input[data-revealed="true"]').length;
+            const actualScore = currentData.length - revealedCount;
+
+            resultsArea.classList.remove('hidden');
+            document.getElementById('score-text').innerText = `${modules[currentModuleIndex].name} Section Complete! Final Score: ${actualScore} / ${currentData.length}`;
+            resultsArea.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        window.onload = initQuiz;
+    </script>
+</body>
+</html>
